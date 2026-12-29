@@ -99,16 +99,28 @@
       transition: left 0.14s ease, top 0.14s ease;
     }
 
-    /* Guarantee at least 44x44px touch target even for tiny stickers */
+    /* Compact hitbox for unselected stickers so dense clusters don't steal taps */
     .placed-sticker::before {
       content: '';
       position: absolute;
-      inset: -10px;
-      min-width: 44px;
-      min-height: 44px;
+      inset: -4px;
+      min-width: 30px;
+      min-height: 30px;
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
+    }
+
+    /* Generous 44x44px grab area once a sticker is selected */
+    .placed-sticker.is-selected::before {
+      inset: -10px;
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    /* Locked stickers cannot be accidentally bumped or steal taps */
+    .placed-sticker.is-locked {
+      pointer-events: none;
     }
 
     .placed-sticker.is-dragging {
@@ -372,6 +384,13 @@
             </svg>
             <span class="hidden sm:inline">Postcard</span>
           </button>
+
+          <!-- Unlock All Button (Visible only when at least 1 sticker is locked) -->
+          <button id="btn-unlock-all" type="button" title="Unlock all locked stickers" aria-label="Unlock all locked stickers"
+            class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-full bg-peachSoft hover:bg-peach/50 text-terracottaDark border border-peach/70 text-[11px] font-semibold transition cursor-pointer shadow-sm shrink-0">
+            <span>🔓</span>
+            <span>Unlock (<span id="locked-count">0</span>)</span>
+          </button>
         </div>
 
         <!-- Ambient Weather Selector -->
@@ -464,7 +483,7 @@
       <div id="selection-toolbar"
         class="hidden absolute bottom-2 left-2 right-2 sm:left-4 sm:right-4 sm:bottom-3 z-40 glass-card rounded-2xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col items-center gap-1.5 shadow-xl border-sand">
 
-        <!-- Row 1: Primary quick actions + Micro-Nudge Pad -->
+        <!-- Row 1: Primary quick actions + Micro-Nudge Pad + Lock -->
         <div class="w-full flex items-center justify-start sm:justify-center gap-1 overflow-x-auto no-scrollbar">
           <button data-action="scale-down" type="button" title="Smaller" class="p-2 sm:p-1.5 rounded-xl hover:bg-oatmeal text-espresso transition cursor-pointer shrink-0">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -483,6 +502,13 @@
             <button data-action="nudge-down" type="button" title="Move Down" class="w-7 h-7 rounded-lg hover:bg-white text-espresso text-xs font-bold flex items-center justify-center cursor-pointer transition">↓</button>
             <button data-action="nudge-right" type="button" title="Move Right" class="w-7 h-7 rounded-lg hover:bg-white text-espresso text-xs font-bold flex items-center justify-center cursor-pointer transition">→</button>
           </div>
+
+          <button data-action="lock" type="button" title="Lock Sticker in Place" class="px-2 py-1.5 rounded-xl bg-peachSoft/80 hover:bg-peach/50 text-terracottaDark text-[11px] font-semibold flex items-center gap-1 transition cursor-pointer border border-peach/60 shrink-0">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <span class="hidden sm:inline">Lock</span>
+          </button>
 
           <div class="w-px h-4 bg-sand mx-0.5 shrink-0"></div>
 
@@ -855,7 +881,8 @@
         skewY: Math.max(-35, Math.min(35, safeNum(raw.skewY, def.defaultSkewY || 0))),
         rotate: Math.max(-180, Math.min(180, safeNum(raw.rotate, def.defaultRotate || 0))),
         zIndex: Math.max(1, Math.round(safeNum(raw.zIndex, def.zIndex || 40))),
-        snapped: Boolean(raw.snapped)
+        snapped: Boolean(raw.snapped),
+        locked: Boolean(raw.locked)
       };
     }
 
@@ -1155,6 +1182,8 @@
     const placeModeBanner = document.getElementById('place-mode-banner');
     const placeModeName = document.getElementById('place-mode-name');
     const btnZoomReset = document.getElementById('btn-zoom-reset');
+    const btnUnlockAll = document.getElementById('btn-unlock-all');
+    const lockedCountEl = document.getElementById('locked-count');
 
     const weatherTint = document.getElementById('weather-tint');
     const weatherSunbeam = document.getElementById('weather-sunbeam');
@@ -1708,6 +1737,7 @@
         const el = document.createElement('div');
         el.className = 'placed-sticker';
         if (item.uid === state.selectedUid) el.classList.add('is-selected');
+        if (item.locked) el.classList.add('is-locked');
         if (item.uid === popUid) el.classList.add('animate-bounce-drop');
         el.dataset.uid = item.uid;
         el.style.left = `${safeNum(item.xPct, def.defaultX)}%`;
@@ -1775,7 +1805,13 @@
         progressText.textContent = `Free Decorate: ${state.placed.length} stickers`;
       }
 
-      const sel = state.placed.find(p => p.uid === state.selectedUid);
+      const lockedCount = state.placed.filter(p => p.locked).length;
+      if (btnUnlockAll && lockedCountEl) {
+        lockedCountEl.textContent = lockedCount;
+        btnUnlockAll.classList.toggle('hidden', lockedCount === 0);
+      }
+
+      const sel = state.placed.find(p => p.uid === state.selectedUid && !p.locked);
       if (!sel) {
         selectionToolbar.classList.add('hidden');
       } else {
@@ -1803,7 +1839,7 @@
     }
 
     /* =========================================================================
-     * 9. DRAG & DROP + TAP-TO-PLACE + TOUCH LIFT + MAGNETIC SNAP
+     * 9. DRAG & DROP + CLICK-TO-PLACE + MAGNETIC SNAP
      * ========================================================================= */
     function checkMagneticSnap(def, xPct, yPct) {
       if (state.mode !== 'guided' || !def || def.bonus) return false;
@@ -1904,7 +1940,8 @@
         skewY: safeNum(def.defaultSkewY, 0),
         rotate: safeNum(def.defaultRotate, 0),
         zIndex: snapped ? def.zIndex : computeSmartZIndex(def),
-        snapped
+        snapped,
+        locked: false
       };
       state.placed.push(item);
       state.selectedUid = snapped ? null : uid;
@@ -1921,10 +1958,21 @@
     }
 
     function handlePlacedPointerDown(e, item, el) {
-      if (state.pendingStickerId) return;
+      if (state.pendingStickerId || item.locked) return;
 
       e.stopPropagation();
       e.preventDefault();
+
+      const isTouch = e.pointerType === 'touch';
+      const wasAlreadySelected = state.selectedUid === item.uid;
+
+      // Mobile tap-to-select-first protection: first tap selects without dragging
+      if (isTouch && !wasAlreadySelected) {
+        selectSticker(item.uid);
+        SoundFX.playClick();
+        return;
+      }
+
       selectSticker(item.uid);
       SoundFX.playPeel();
 
@@ -1933,7 +1981,6 @@
 
       const def = getStickerDef(item.stickerId);
       const rect = roomStage.getBoundingClientRect();
-      const isTouch = e.pointerType === 'touch';
       const touchOffsetYPct = (isTouch && rect.height > 0) ? (52 / rect.height) * 100 : 0;
       const startPX = e.clientX;
       const startPY = e.clientY;
@@ -1992,7 +2039,7 @@
     }
 
     /* =========================================================================
-     * 10. TOOLBAR, MICRO-NUDGE, SMART LAYER STEPPING, SHOWCASE & POSTCARD EXPORT
+     * 10. TOOLBAR, SMART LAYER STEPPING, SHOWCASE MODAL & POSTCARD EXPORT
      * ========================================================================= */
     btnToggleAngle.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -2049,6 +2096,11 @@
         } else {
           SoundFX.playClick();
         }
+      } else if (action === 'lock') {
+        item.locked = true;
+        state.selectedUid = null;
+        SoundFX.playClick();
+        showToast(`Locked ${def ? def.name : 'sticker'} — tap Unlock to edit`);
       } else if (action === 'flip') {
         item.flipX = !item.flipX;
         SoundFX.playClick();
@@ -2084,7 +2136,8 @@
           xPct: Math.min(92, safeNum(item.xPct, 50) + 4),
           yPct: Math.min(92, safeNum(item.yPct, 50) + 4),
           zIndex: safeNum(item.zIndex, def ? def.zIndex : 40) + 1,
-          snapped: false
+          snapped: false,
+          locked: false
         });
         state.selectedUid = copyUid;
         SoundFX.playPop();
@@ -2164,6 +2217,18 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
       showToast('Guided Therapy active — match the glowing silhouettes!');
     });
+
+    // Unlock All Locked Stickers
+    if (btnUnlockAll) {
+      btnUnlockAll.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.placed.forEach(p => { p.locked = false; });
+        SoundFX.playClick();
+        saveState();
+        renderPlacedStickers();
+        showToast('All stickers unlocked!');
+      });
+    }
 
     // Peek Guide Toggle
     document.getElementById('btn-peek').addEventListener('click', () => {
@@ -2488,5 +2553,6 @@
     });
   </script>
   <script data-goatcounter="https://cozyprojects.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+
 </body>
 </html>

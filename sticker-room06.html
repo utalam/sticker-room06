@@ -94,35 +94,9 @@
       transform-origin: center center;
       touch-action: none;
       user-select: none;
-      -webkit-user-select: none;
       cursor: grab;
       transition: left 0.14s ease, top 0.14s ease;
     }
-
-    /* Compact hitbox for unselected stickers so dense clusters don't steal taps */
-    .placed-sticker::before {
-      content: '';
-      position: absolute;
-      inset: -4px;
-      min-width: 30px;
-      min-height: 30px;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-    }
-
-    /* Generous 44x44px grab area once a sticker is selected */
-    .placed-sticker.is-selected::before {
-      inset: -10px;
-      min-width: 44px;
-      min-height: 44px;
-    }
-
-    /* Locked stickers cannot be accidentally bumped or steal taps */
-    .placed-sticker.is-locked {
-      pointer-events: none;
-    }
-
     .placed-sticker.is-dragging {
       cursor: grabbing;
       transition: none !important;
@@ -133,18 +107,6 @@
       filter:
         drop-shadow(0 0 2px #FFFFFF)
         drop-shadow(0 18px 16px rgba(66, 57, 52, 0.28));
-    }
-
-    /* Faint landing dot while dragging on touch */
-    .placed-sticker.is-dragging::before {
-      width: 10px;
-      height: 10px;
-      min-width: 10px;
-      min-height: 10px;
-      border-radius: 9999px;
-      background: rgba(220, 133, 103, 0.55);
-      box-shadow: 0 0 0 4px rgba(220, 133, 103, 0.2);
-      pointer-events: none;
     }
 
     .sticker-visual {
@@ -223,16 +185,11 @@
       filter: drop-shadow(0 18px 18px rgba(66, 57, 52, 0.28));
       display: none;
     }
-    /* Lift drag ghost above thumb on touch devices */
-    #drag-ghost.is-touch-lifted {
-      transform: translate(-50%, calc(-50% - 56px)) scale(1.12);
-    }
 
-    /* Smooth horizontal swipe on mobile tray while supporting tap-to-place & vertical drag */
+    /* Smooth horizontal swipe on mobile tray while supporting click-to-place & vertical drag */
     .tray-item {
       touch-action: pan-x;
       user-select: none;
-      -webkit-user-select: none;
       transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     }
     @media (min-width: 1024px) {
@@ -384,13 +341,6 @@
             </svg>
             <span class="hidden sm:inline">Postcard</span>
           </button>
-
-          <!-- Unlock All Button (Visible only when at least 1 sticker is locked) -->
-          <button id="btn-unlock-all" type="button" title="Unlock all locked stickers" aria-label="Unlock all locked stickers"
-            class="hidden inline-flex items-center gap-1 px-2 py-1 rounded-full bg-peachSoft hover:bg-peach/50 text-terracottaDark border border-peach/70 text-[11px] font-semibold transition cursor-pointer shadow-sm shrink-0">
-            <span>🔓</span>
-            <span>Unlock (<span id="locked-count">0</span>)</span>
-          </button>
         </div>
 
         <!-- Ambient Weather Selector -->
@@ -461,8 +411,8 @@
             </div>
           </div>
 
-          <!-- Floating Zoom Controls (Top-Right so it never collides with bottom selection toolbar) -->
-          <div id="zoom-controls" class="absolute top-2.5 right-2.5 z-40 flex items-center gap-0.5 bg-cream/90 backdrop-blur-md border border-sand rounded-full p-0.5 shadow-md">
+          <!-- Floating Zoom Controls (Mobile & Desktop) -->
+          <div id="zoom-controls" class="absolute bottom-2.5 right-2.5 z-40 flex items-center gap-0.5 bg-cream/90 backdrop-blur-md border border-sand rounded-full p-0.5 shadow-md">
             <button id="btn-zoom-out" type="button" title="Zoom Out" aria-label="Zoom Out"
               class="w-7 h-7 rounded-full hover:bg-oatmeal text-espresso flex items-center justify-center transition cursor-pointer">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -479,11 +429,11 @@
         </div>
       </div>
 
-      <!-- FLOATING SELECTION TOOLBAR (Overlays bottom cleanly without shrinking/jumping stage) -->
+      <!-- FLOATING SELECTION TOOLBAR -->
       <div id="selection-toolbar"
-        class="hidden absolute bottom-2 left-2 right-2 sm:left-4 sm:right-4 sm:bottom-3 z-40 glass-card rounded-2xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col items-center gap-1.5 shadow-xl border-sand">
+        class="hidden mt-2 z-30 glass-card rounded-2xl px-2 py-1.5 sm:px-3 sm:py-2 flex flex-col items-center gap-1.5 shadow-lg border-sand w-full max-w-full shrink-0">
 
-        <!-- Row 1: Primary quick actions + Micro-Nudge Pad + Lock -->
+        <!-- Row 1: Primary quick actions -->
         <div class="w-full flex items-center justify-start sm:justify-center gap-1 overflow-x-auto no-scrollbar">
           <button data-action="scale-down" type="button" title="Smaller" class="p-2 sm:p-1.5 rounded-xl hover:bg-oatmeal text-espresso transition cursor-pointer shrink-0">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -491,23 +441,6 @@
           <span id="scale-badge" class="text-[11px] font-semibold text-espressoLight w-9 text-center tabular-nums shrink-0">100%</span>
           <button data-action="scale-up" type="button" title="Larger" class="p-2 sm:p-1.5 rounded-xl hover:bg-oatmeal text-espresso transition cursor-pointer shrink-0">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          </button>
-
-          <div class="w-px h-4 bg-sand mx-0.5 shrink-0"></div>
-
-          <!-- Micro-Nudge Controls for Precise Mobile Placement -->
-          <div class="flex items-center gap-0.5 shrink-0 bg-oatmeal/75 rounded-xl p-0.5 border border-sand/80" aria-label="Nudge position">
-            <button data-action="nudge-left" type="button" title="Move Left" class="w-7 h-7 rounded-lg hover:bg-white text-espresso text-xs font-bold flex items-center justify-center cursor-pointer transition">←</button>
-            <button data-action="nudge-up" type="button" title="Move Up" class="w-7 h-7 rounded-lg hover:bg-white text-espresso text-xs font-bold flex items-center justify-center cursor-pointer transition">↑</button>
-            <button data-action="nudge-down" type="button" title="Move Down" class="w-7 h-7 rounded-lg hover:bg-white text-espresso text-xs font-bold flex items-center justify-center cursor-pointer transition">↓</button>
-            <button data-action="nudge-right" type="button" title="Move Right" class="w-7 h-7 rounded-lg hover:bg-white text-espresso text-xs font-bold flex items-center justify-center cursor-pointer transition">→</button>
-          </div>
-
-          <button data-action="lock" type="button" title="Lock Sticker in Place" class="px-2 py-1.5 rounded-xl bg-peachSoft/80 hover:bg-peach/50 text-terracottaDark text-[11px] font-semibold flex items-center gap-1 transition cursor-pointer border border-peach/60 shrink-0">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-            </svg>
-            <span class="hidden sm:inline">Lock</span>
           </button>
 
           <div class="w-px h-4 bg-sand mx-0.5 shrink-0"></div>
@@ -599,10 +532,7 @@
       <div class="shrink-0 flex items-center justify-between gap-2 mb-1.5 sm:mb-2 px-0.5">
         <div class="min-w-0">
           <h2 class="font-display font-bold text-sm sm:text-base text-espresso leading-tight">Keepsake Collection</h2>
-          <p class="text-[10px] sm:text-[11px] text-espressoLight truncate">
-            <span class="lg:hidden">Tap a sticker, then tap the tray</span>
-            <span class="hidden lg:inline">Tap to place or drag onto tray</span>
-          </p>
+          <p class="text-[10px] sm:text-[11px] text-espressoLight truncate">Tap to place or drag onto tray</p>
         </div>
 
         <div class="flex items-center gap-1 shrink-0">
@@ -881,8 +811,7 @@
         skewY: Math.max(-35, Math.min(35, safeNum(raw.skewY, def.defaultSkewY || 0))),
         rotate: Math.max(-180, Math.min(180, safeNum(raw.rotate, def.defaultRotate || 0))),
         zIndex: Math.max(1, Math.round(safeNum(raw.zIndex, def.zIndex || 40))),
-        snapped: Boolean(raw.snapped),
-        locked: Boolean(raw.locked)
+        snapped: Boolean(raw.snapped)
       };
     }
 
@@ -1182,8 +1111,6 @@
     const placeModeBanner = document.getElementById('place-mode-banner');
     const placeModeName = document.getElementById('place-mode-name');
     const btnZoomReset = document.getElementById('btn-zoom-reset');
-    const btnUnlockAll = document.getElementById('btn-unlock-all');
-    const lockedCountEl = document.getElementById('locked-count');
 
     const weatherTint = document.getElementById('weather-tint');
     const weatherSunbeam = document.getElementById('weather-sunbeam');
@@ -1417,13 +1344,11 @@
           ghostImg.onerror = () => { ghostImg.src = createFallbackSVG(def.name, def.src); };
           dragGhost.innerHTML = '';
           dragGhost.appendChild(ghostImg);
-          dragGhost.classList.remove('is-touch-lifted');
         }
       } else {
         placeModeBanner.classList.add('hidden');
         stageViewport.classList.remove('is-placing');
         dragGhost.style.display = 'none';
-        dragGhost.classList.remove('is-touch-lifted');
       }
       renderTray();
     }
@@ -1737,7 +1662,6 @@
         const el = document.createElement('div');
         el.className = 'placed-sticker';
         if (item.uid === state.selectedUid) el.classList.add('is-selected');
-        if (item.locked) el.classList.add('is-locked');
         if (item.uid === popUid) el.classList.add('animate-bounce-drop');
         el.dataset.uid = item.uid;
         el.style.left = `${safeNum(item.xPct, def.defaultX)}%`;
@@ -1805,13 +1729,7 @@
         progressText.textContent = `Free Decorate: ${state.placed.length} stickers`;
       }
 
-      const lockedCount = state.placed.filter(p => p.locked).length;
-      if (btnUnlockAll && lockedCountEl) {
-        lockedCountEl.textContent = lockedCount;
-        btnUnlockAll.classList.toggle('hidden', lockedCount === 0);
-      }
-
-      const sel = state.placed.find(p => p.uid === state.selectedUid && !p.locked);
+      const sel = state.placed.find(p => p.uid === state.selectedUid);
       if (!sel) {
         selectionToolbar.classList.add('hidden');
       } else {
@@ -1850,7 +1768,6 @@
       const startX = e.clientX;
       const startY = e.clientY;
       const isTouch = e.pointerType === 'touch';
-      const liftPx = isTouch ? 56 : 0;
       let dragging = false;
       let scrollingTray = false;
 
@@ -1877,7 +1794,6 @@
           dragging = true;
           SoundFX.playPeel();
           prepareGhost();
-          dragGhost.classList.toggle('is-touch-lifted', isTouch);
           dragGhost.style.display = 'flex';
         }
 
@@ -1885,7 +1801,7 @@
           ev.preventDefault();
           dragGhost.style.left = `${ev.clientX}px`;
           dragGhost.style.top = `${ev.clientY}px`;
-          const pt = clientToRoomPct(ev.clientX, ev.clientY - liftPx);
+          const pt = clientToRoomPct(ev.clientX, ev.clientY);
           if (pt) {
             const targetEl = guideLayer.querySelector(`[data-target-for="${def.id}"]`);
             if (targetEl) targetEl.classList.toggle('is-near', checkMagneticSnap(def, pt.xPct, pt.yPct));
@@ -1898,13 +1814,12 @@
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onUp);
         guideLayer.querySelectorAll('.is-near').forEach(el => el.classList.remove('is-near'));
-        dragGhost.classList.remove('is-touch-lifted');
 
         if (scrollingTray) return;
 
         if (dragging) {
           dragGhost.style.display = 'none';
-          const pt = clientToRoomPct(ev.clientX, ev.clientY - liftPx);
+          const pt = clientToRoomPct(ev.clientX, ev.clientY);
           if (pt && pt.inside) {
             setPendingSticker(null);
             addSticker(def.id, pt.xPct, pt.yPct);
@@ -1940,8 +1855,7 @@
         skewY: safeNum(def.defaultSkewY, 0),
         rotate: safeNum(def.defaultRotate, 0),
         zIndex: snapped ? def.zIndex : computeSmartZIndex(def),
-        snapped,
-        locked: false
+        snapped
       };
       state.placed.push(item);
       state.selectedUid = snapped ? null : uid;
@@ -1958,30 +1872,19 @@
     }
 
     function handlePlacedPointerDown(e, item, el) {
-      if (state.pendingStickerId || item.locked) return;
+      if (state.pendingStickerId) return;
 
       e.stopPropagation();
       e.preventDefault();
-
-      const isTouch = e.pointerType === 'touch';
-      const wasAlreadySelected = state.selectedUid === item.uid;
-
-      // Mobile tap-to-select-first protection: first tap selects without dragging
-      if (isTouch && !wasAlreadySelected) {
-        selectSticker(item.uid);
-        SoundFX.playClick();
-        return;
-      }
-
       selectSticker(item.uid);
       SoundFX.playPeel();
 
+      el.classList.add('is-dragging');
       el.classList.remove('animate-bounce-drop');
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
 
       const def = getStickerDef(item.stickerId);
       const rect = roomStage.getBoundingClientRect();
-      const touchOffsetYPct = (isTouch && rect.height > 0) ? (52 / rect.height) * 100 : 0;
       const startPX = e.clientX;
       const startPY = e.clientY;
       const startX = safeNum(item.xPct, 50);
@@ -1991,13 +1894,10 @@
       const onMove = (ev) => {
         const dx = ev.clientX - startPX;
         const dy = ev.clientY - startPY;
-        if (!dragged && Math.hypot(dx, dy) > 4) {
-          dragged = true;
-          el.classList.add('is-dragging');
-        }
-        if (dragged && rect.width > 0 && rect.height > 0) {
+        if (Math.hypot(dx, dy) > 3) dragged = true;
+        if (rect.width > 0 && rect.height > 0) {
           item.xPct = Math.max(4, Math.min(96, startX + (dx / rect.width) * 100));
-          item.yPct = Math.max(4, Math.min(96, startY + (dy / rect.height) * 100 - touchOffsetYPct));
+          item.yPct = Math.max(4, Math.min(96, startY + (dy / rect.height) * 100));
           el.style.left = `${item.xPct}%`;
           el.style.top = `${item.yPct}%`;
           const targetEl = guideLayer.querySelector(`[data-target-for="${item.stickerId}"]`);
@@ -2079,28 +1979,6 @@
       } else if (action === 'scale-down') {
         item.scale = Math.max(0.35, +(safeNum(item.scale, 1) - 0.1).toFixed(2));
         SoundFX.playClick();
-      } else if (action.startsWith('nudge-')) {
-        const step = 1;
-        if (action === 'nudge-left')  item.xPct = Math.max(4, +(safeNum(item.xPct, 50) - step).toFixed(1));
-        if (action === 'nudge-right') item.xPct = Math.min(96, +(safeNum(item.xPct, 50) + step).toFixed(1));
-        if (action === 'nudge-up')    item.yPct = Math.max(4, +(safeNum(item.yPct, 50) - step).toFixed(1));
-        if (action === 'nudge-down')  item.yPct = Math.min(96, +(safeNum(item.yPct, 50) + step).toFixed(1));
-        if (checkMagneticSnap(def, item.xPct, item.yPct) && !item.snapped) {
-          item.xPct = def.defaultX;
-          item.yPct = def.defaultY;
-          item.zIndex = def.zIndex;
-          item.snapped = true;
-          state.selectedUid = null;
-          SoundFX.playChime();
-          spawnSparkles(item.xPct, item.yPct, 10);
-        } else {
-          SoundFX.playClick();
-        }
-      } else if (action === 'lock') {
-        item.locked = true;
-        state.selectedUid = null;
-        SoundFX.playClick();
-        showToast(`Locked ${def ? def.name : 'sticker'} — tap Unlock to edit`);
       } else if (action === 'flip') {
         item.flipX = !item.flipX;
         SoundFX.playClick();
@@ -2136,8 +2014,7 @@
           xPct: Math.min(92, safeNum(item.xPct, 50) + 4),
           yPct: Math.min(92, safeNum(item.yPct, 50) + 4),
           zIndex: safeNum(item.zIndex, def ? def.zIndex : 40) + 1,
-          snapped: false,
-          locked: false
+          snapped: false
         });
         state.selectedUid = copyUid;
         SoundFX.playPop();
@@ -2217,18 +2094,6 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
       showToast('Guided Therapy active — match the glowing silhouettes!');
     });
-
-    // Unlock All Locked Stickers
-    if (btnUnlockAll) {
-      btnUnlockAll.addEventListener('click', (e) => {
-        e.stopPropagation();
-        state.placed.forEach(p => { p.locked = false; });
-        SoundFX.playClick();
-        saveState();
-        renderPlacedStickers();
-        showToast('All stickers unlocked!');
-      });
-    }
 
     // Peek Guide Toggle
     document.getElementById('btn-peek').addEventListener('click', () => {
